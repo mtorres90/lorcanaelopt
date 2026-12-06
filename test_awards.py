@@ -209,7 +209,7 @@ class BuildIntegrationTests(unittest.TestCase):
             (d / "seasons.txt").write_text("2026-09-01  Set A\n2026-10-01  Set B\n", encoding="utf-8")
             (d / "opt.txt").write_text("")
             args = SimpleNamespace(db=str(d / "t.db"), out=str(d / "index.html"), date_from="2025-09-05",
-                                   date_to=None, min_games=1, min_events=1, exclude_events=str(d / "x.txt"),
+                                   date_to=None, min_games=1, min_events=1, min_event_players=1, exclude_events=str(d / "x.txt"),
                                    merges=str(d / "y.txt"), opt_out=str(d / "opt.txt"), elorcana=str(d / "none.json"),
                                    contact="", demo=False, seasons=str(d / "seasons.txt"), potw_min_matches=4,
                                    season_min_matches=8, season_min_events=2, today="2026-09-24")

@@ -1,5 +1,22 @@
 # Release notes
 
+## 2026-12-06: Small events no longer count
+
+### Changed
+
+- **Events with fewer than 8 players are left out of the Elo.** Their matches no longer move anyone's rating,
+  and they no longer count towards the 2-event minimum or appear on the Events page. The size is the event's
+  real number of distinct players, counted after duplicate accounts are merged and before one-event visitors are
+  removed. Change the threshold with `--min-event-players` (default 8).
+- The About page (Portuguese and English) now says that only events with at least 8 players count, and that
+  events with 8–16 players use the normal rate.
+- The nightly log line from curation now also reports how many small events (and matches) were ignored.
+
+### Notes
+
+- Ratings will shift for everyone who played small events once the next update runs, and some players whose
+  only second event was a small one will drop out of the ranking until they play another 8+ player event.
+
 ## 2026-09-22 (third release): Top Cut Calculator
 
 ### New

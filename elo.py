@@ -12,7 +12,8 @@ Regras:
   sao ignorados.
 - K e maior enquanto o jogador tem poucas partidas (rating provisorio).
 - K tambem escala com o tamanho do evento (numero de jogadores distintos):
-  eventos ate 16 jogadores sao a base (x1), 17-32 valem x1.25, 33+ valem x1.5.
+  eventos ate 16 jogadores sao a base (x1; os de menos
+  de 8 ja foram retirados em curate.py), 17-32 valem x1.25, 33+ valem x1.5.
 """
 from __future__ import annotations
 
@@ -27,8 +28,8 @@ K_STABLE = 24.0
 
 # Field-size tiers: matches at a deeper event move rating more, since beating a
 # bigger field is a stronger signal than the same record at a small local.
-# Events with up to 16 distinct players are the baseline (x1); anything smaller
-# is not penalised, only bigger fields are boosted.
+# Events with up to 16 distinct players are the baseline (x1); only bigger fields
+# are boosted. Events under 8 players never get here: curate.py drops them.
 EVENT_SIZE_TIERS = ((33, 1.5), (17, 1.25))
 
 

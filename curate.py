@@ -18,8 +18,11 @@ Ordem (importa: cada passo ve o resultado do anterior):
           e muita gente partilha esse nome);
         - estao marcadas com `keep <id>` em player_merges.txt.
       Fica tudo listado ao gerar a pagina; para fundir uma dessas, usa a linha manual.
-3. Minimo de eventos: jogadores com menos de MIN_EVENTS eventos distintos (contados depois dos
-   passos 1 e 2) deixam de ser considerados: as suas partidas nao entram no Elo de ninguem.
+3. Eventos pequenos: eventos com menos de MIN_EVENT_PLAYERS jogadores distintos (contados depois
+   dos passos 1 e 2, antes do passo 4) nao contam para o Elo. Conta-se o tamanho real do evento,
+   por isso tirar visitantes no passo 4 nao faz um evento passar a "pequeno".
+4. Minimo de eventos: jogadores com menos de MIN_EVENTS eventos distintos (contados depois dos
+   passos 1 a 3) deixam de ser considerados: as suas partidas nao entram no Elo de ninguem.
    Repete-se ate ninguem ficar abaixo do minimo (tirar um jogador pode tirar um evento a outro).
    Serve para tirar visitantes que jogaram um torneio em Portugal.
 """
@@ -35,6 +38,7 @@ import db
 from elo import Match
 
 MIN_EVENTS = 2
+MIN_EVENT_PLAYERS = 8
 EXCLUDED_EVENTS_FILE = "excluded_events.txt"
 MERGES_FILE = "player_merges.txt"
 # "pedro r", "joao m": nome + uma letra = nome abreviado do Play Hub, nao um nickname escolhido.
@@ -98,6 +102,8 @@ class Report:
     merged: list[tuple[str, str]] = field(default_factory=list)                 # manuais: (remover, manter)
     auto_merged: list[tuple[str, str, str]] = field(default_factory=list)       # (nome, remover, manter)
     kept_separate: list[tuple[str, list[str], str]] = field(default_factory=list)  # (nome, ids, motivo)
+    small_events: int = 0
+    small_matches: int = 0
     dropped_players: int = 0
     dropped_matches: int = 0
 
@@ -105,6 +111,7 @@ class Report:
         out = [f"Curadoria: {self.excluded_events} eventos excluidos ({self.excluded_matches} partidas), "
                f"{len(self.merged) + len(self.auto_merged)} contas fundidas "
                f"({len(self.merged)} manuais, {len(self.auto_merged)} pelo nome), "
+               f"{self.small_events} eventos com poucos jogadores ignorados ({self.small_matches} partidas), "
                f"{self.dropped_players} jogadores com menos de {min_events} eventos ignorados "
                f"({self.dropped_matches} partidas)"]
         out += [f"  fundida pelo nome: {name!r}: conta {dup} passa para {keep}" for name, dup, keep in self.auto_merged]
@@ -163,8 +170,8 @@ def _auto_merges(matches: list[Match], names: dict[str, str], keep_separate: set
 
 def curate(matches: list[Match], events: dict[str, dict], excluded: list[str] | None = None,
            merges: dict[str, str] | None = None, min_events: int = MIN_EVENTS,
-           names: dict[str, str] | None = None, keep_separate: set[str] | None = None
-           ) -> tuple[list[Match], Report]:
+           names: dict[str, str] | None = None, keep_separate: set[str] | None = None,
+           min_event_players: int = 1) -> tuple[list[Match], Report]:
     """events: {id do evento: linha da tabela events (com 'name')}.
     names: {id: nickname}; se for dado, fundem-se contas com o mesmo nickname (passo 2b)."""
     rep = Report()
@@ -190,6 +197,16 @@ def curate(matches: list[Match], events: dict[str, dict], excluded: list[str] | 
         if auto:
             kept = remap(kept, auto)
 
+    if min_event_players > 1:
+        roster: dict[str, set[str]] = defaultdict(set)
+        for m in kept:
+            roster[m.event_id].update((m.player_a, m.player_b))
+        small = {eid for eid, ps in roster.items() if len(ps) < min_event_players}
+        before = len(kept)
+        kept = [m for m in kept if m.event_id not in small]
+        rep.small_events = len(small)
+        rep.small_matches = before - len(kept)
+
     if min_events > 1:
         before = len(kept)
         dropped: set[str] = set()
@@ -212,6 +229,8 @@ def add_arguments(ap) -> None:
     """Opcoes partilhadas por build_web.py e fetch_elorcana.py."""
     ap.add_argument("--min-events", type=int, default=MIN_EVENTS,
                     help="eventos minimos em Portugal para um jogador contar")
+    ap.add_argument("--min-event-players", type=int, default=MIN_EVENT_PLAYERS,
+                    help="jogadores minimos num evento para as suas partidas contarem")
     ap.add_argument("--exclude-events", default=EXCLUDED_EVENTS_FILE)
     ap.add_argument("--merges", default=MERGES_FILE)
     ap.add_argument("--no-auto-merge", action="store_true",
@@ -226,4 +245,5 @@ def load_curated(conn, args, date_from: str | None = None, date_to: str | None =
     auto = not getattr(args, "no_auto_merge", False)
     return curate(db.load_matches(conn, date_from, date_to), events, load_excluded(args.exclude_events),
                   load_merges(args.merges), args.min_events, names if auto else None,
-                  load_keep_separate(args.merges))
+                  load_keep_separate(args.merges),
+                  getattr(args, "min_event_players", MIN_EVENT_PLAYERS))

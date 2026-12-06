@@ -99,7 +99,7 @@ class FetchTests(unittest.TestCase):
         ov.write_text(overrides)
         args = SimpleNamespace(db=self.db, out=str(self.out), opt_out=str(self.dir / "opt.txt"),
                                overrides=str(ov), base=f"http://127.0.0.1:{self.server.server_port}", delay=0,
-                               date_from="2025-09-05", min_events=min_events,
+                               date_from="2025-09-05", min_events=min_events, min_event_players=1,
                                exclude_events=str(self.dir / "none.txt"), merges=str(self.dir / "none2.txt"))
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
@@ -179,7 +179,7 @@ class BuildTests(unittest.TestCase):
                 "101": {"status": "ambiguous", "name": "Alex"}}}), encoding="utf-8")
             (d / "opt.txt").write_text("")
             args = SimpleNamespace(db=str(d / "t.db"), out=str(d / "index.html"), date_from="2025-09-05",
-                                   date_to=None, min_games=1, min_events=1, exclude_events=str(d / "x.txt"),
+                                   date_to=None, min_games=1, min_events=1, min_event_players=1, exclude_events=str(d / "x.txt"),
                                    merges=str(d / "y.txt"), opt_out=str(d / "opt.txt"),
                                    elorcana=str(d / "e.json"), contact="", demo=False)
             with contextlib.redirect_stdout(io.StringIO()):
@@ -198,7 +198,7 @@ class BuildTests(unittest.TestCase):
             make_db(str(d / "t.db"), [("100", "Mimez"), ("101", "Alex")])
             (d / "opt.txt").write_text("")
             args = SimpleNamespace(db=str(d / "t.db"), out=str(d / "index.html"), date_from="2025-09-05",
-                                   date_to=None, min_games=1, min_events=1, exclude_events=str(d / "x.txt"),
+                                   date_to=None, min_games=1, min_events=1, min_event_players=1, exclude_events=str(d / "x.txt"),
                                    merges=str(d / "y.txt"), opt_out=str(d / "opt.txt"),
                                    elorcana=str(d / "missing.json"), contact="", demo=False)
             with contextlib.redirect_stdout(io.StringIO()):

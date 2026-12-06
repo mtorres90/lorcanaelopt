@@ -107,6 +107,43 @@ class MinEventsTests(unittest.TestCase):
         self.assertEqual(curate.curate(ms, EVENTS, min_events=1)[0], ms)
 
 
+class SmallEventsTests(unittest.TestCase):
+    """Eventos com menos de N jogadores distintos nao contam para o Elo."""
+
+    def event(self, eid, n, start=0):
+        ps = [f"p{i}" for i in range(n)]
+        return [m(start + i, eid, ps[i], ps[i + 1]) for i in range(0, n - 1, 2)]
+
+    def test_events_below_the_minimum_are_dropped(self):
+        ms = self.event("e1", 8) + self.event("e2", 7, start=100)
+        kept, rep = curate.curate(ms, EVENTS, min_events=1, min_event_players=8)
+        self.assertEqual({x.event_id for x in kept}, {"e1"})
+        self.assertEqual((rep.small_events, rep.small_matches), (1, 3))
+
+    def test_default_rule_is_eight_players(self):
+        self.assertEqual(curate.MIN_EVENT_PLAYERS, 8)
+        ap = __import__("argparse").ArgumentParser()
+        curate.add_arguments(ap)
+        self.assertEqual(ap.parse_args([]).min_event_players, 8)
+
+    def test_size_is_counted_before_dropping_one_event_visitors(self):
+        # e1 tem 8 jogadores, mas 7 deles so jogaram e1: o evento conta pelo tamanho real
+        # e so depois se tiram os visitantes, por isso e1 nao passa a "pequeno".
+        ms = self.event("e1", 8) + [m(50, "e2", "p0", "p1")]
+        kept, rep = curate.curate(ms, EVENTS, min_events=2, min_event_players=8)
+        self.assertEqual(rep.small_events, 1)   # so o e2, com 2 jogadores
+        self.assertEqual(kept, [])               # e sem e2 ninguem chega a 2 eventos
+
+    def test_merged_accounts_count_once(self):
+        ms = self.event("e1", 8)
+        # p7 e uma segunda conta de p0 que nunca jogou com ela: depois da fusao ficam 7
+        kept, rep = curate.curate(ms, EVENTS, merges={"p7": "p9"}, min_events=1, min_event_players=8)
+        self.assertEqual(len(kept), 4)
+        kept, rep = curate.curate(ms + [m(99, "e2", "p7", "x")], EVENTS,
+                                  merges={"p7": "p0"}, min_events=1, min_event_players=8)
+        self.assertEqual(rep.small_events, 2)
+
+
 class AutoMergeTests(unittest.TestCase):
     def dm(self, matches, names, **kw):
         return curate.curate(matches, EVENTS, names=names, min_events=1, **kw)
@@ -203,7 +240,7 @@ class BuildIntegrationTests(unittest.TestCase):
             (d / "mg.txt").write_text("4 3\n")
             (d / "opt.txt").write_text("")
             args = SimpleNamespace(db=str(d / "t.db"), out=str(d / "index.html"), date_from="2025-09-05",
-                                   date_to=None, min_games=1, min_events=2, exclude_events=str(d / "ex.txt"),
+                                   date_to=None, min_games=1, min_events=2, min_event_players=1, exclude_events=str(d / "ex.txt"),
                                    merges=str(d / "mg.txt"), opt_out=str(d / "opt.txt"),
                                    elorcana=str(d / "none.json"), contact="", demo=False)
             out = io.StringIO()
